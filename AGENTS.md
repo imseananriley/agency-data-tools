@@ -9,14 +9,16 @@
 
 ## Project
 
-Fannie Mae loan performance data pipeline:
+Fannie Mae and Ginnie Mae mortgage performance data pipeline:
 - **Fetch**: OAuth2 → Fannie Mae API → signed S3 URL → ZIP download
 - **Convert**: CSV (pipe-delimited, no headers, 113 columns) → Parquet (DF 54)
 - **Load**: Streaming `add-quarter` → DuckLake catalog (SQLite metadata + Parquet data)
 - **Query**: Flight SQL server (DF 54 + DuckLake 0.5) → browser via gRPC-web + Node proxy
 - **Deploy**: Docker container + optional Cloudflare Tunnel
+- **Model**: bounded feature extract → Rust/Ferrolearn prepayment + credit hazards
 
-**Status**: 32 quarters loaded (2018 Q1 – 2025 Q4), ~751M rows, 16 GB DuckLake catalog.
+**Status**: 104 Fannie acquisition quarters (2000 Q1 – 2025 Q4) plus 12 Ginnie
+disclosure quarters (2023 Q2 – 2026 Q1), ~3.745B total records.
 
 ## ⚠️ Critical: Do NOT Re-download Data
 
@@ -34,6 +36,24 @@ Fannie Mae loan performance data pipeline:
 ## ⚠️ Do NOT run add-quarter while flight-server is running
 
 Concurrent writes to the DuckLake SQLite catalog corrupt data. A file lock (`data/.lock`) enforces this, but it's a safety net — don't rely on it.
+
+Run `add-quarter` from inside `flight-server/` with `--data-dir data`. DuckLake's
+stored `./data/datalake` path is relative to the process working directory;
+running the binary from the repository root can split files into the wrong lake.
+
+## ⚠️ Modeling memory and leakage
+
+- Do not load the full DuckLake catalog into Ferrolearn; it is an in-memory ML
+  library. Train from a deterministic, bounded extract. The trainer's default
+  `--max-rows` safety cap is 2,000,000.
+- Keep the Ferrolearn Git dependency pinned to a reviewed commit. The requested
+  Corvidae fork currently has no release tags and its README version lags its
+  manifests.
+- Split validation by reporting month, never randomly by loan-month row.
+- Build labels from the next monthly observation. Never include the outcome
+  month's zero-balance/removal fields in the feature row.
+- Do not combine Fannie and Ginnie event codes until each mapping is explicitly
+  documented and tested.
 
 ## Auth (Critical — Easy to Get Wrong)
 
@@ -115,6 +135,8 @@ docker run -d -p 8765:8765 -v ./data:/app/data -e APP_PASSWORD=demo fannie-fligh
 | `flight-server/public/src/app.js` | @sparrowflight/js Flight SQL client |
 | `flight-server/Dockerfile` | Docker image (804MB, data bind-mounted) |
 | `flight-server/data/` | DuckLake catalog: catalog.db + datalake/*.parquet |
+| `dashboard/src/routes/dashboard/+page.svelte` | Internal curated analytics dashboard |
+| `scripts/refresh-dashboard-data.py` | Read-only catalog snapshot + FRED PMMS refresh |
 | `test-data/*.parquet` | Source Parquet backups (~7 GB total) |
 | `zip-backup/fannie_*.zip` | Downloaded ZIP caches (~17 GB, gitignored) |
 
@@ -131,7 +153,7 @@ docker run -d -p 8765:8765 -v ./data:/app/data -e APP_PASSWORD=demo fannie-fligh
 
 ## Performance Notes
 
-- 751M rows across 32 quarters, 16 GB DuckLake catalog
+- 3.325B Fannie loan-month records and 420.5M Ginnie disclosure records
 - Streaming ingest: ~860 MB memory per 500k-row chunk, deletes CSV after conversion
 - Query: ~500ms for `count(*)`, ~80ms for filtered queries
 - Parquet compression: ~33:1 (1.8 GB CSV → 55 MB Parquet for large quarters)

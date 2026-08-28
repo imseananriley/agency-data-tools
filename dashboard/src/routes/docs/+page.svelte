@@ -19,7 +19,8 @@
         <tr><th>Protocol</th><td>Apache Arrow Flight SQL (gRPC)</td></tr>
         <tr><th>Transport</th><td>gRPC-web (HTTP/1.1) via Node proxy on same origin</td></tr>
         <tr><th>Backend</th><td>Flight SQL :50051 (DataFusion 54 + DuckLake 0.5)</td></tr>
-        <tr><th>Auth</th><td>Password gate (cookie or <code>x-auth-token</code> header)</td></tr>
+        <tr><th>Web auth</th><td>Authenticated, HTTP-only session cookie</td></tr>
+        <tr><th>Native Flight auth</th><td><code>Authorization: Bearer &lt;FLIGHT_API_KEY&gt;</code></td></tr>
       </tbody>
     </table>
   </section>
@@ -32,7 +33,6 @@
 
 const client = await connect(&#123;
   endpoint: '/',  // same origin — works locally and through Cloudflare Tunnel
-  headers: &#123; 'x-auth-token': 'demo' &#125;,
 &#125;);
 
 const &#123; table &#125; = await client.query(
@@ -41,6 +41,7 @@ const &#123; table &#125; = await client.query(
 
     <h3>gRPC / grpcurl</h3>
     <pre><code>grpcurl -plaintext \
+  -H 'Authorization: Bearer YOUR_FLIGHT_API_KEY' \
   -d '&#123;"query":"SELECT count(*) FROM ducklake.main.loans"&#125;' \
   localhost:50051 \
   arrow.flight.protocol.FlightService/GetFlightInfo</code></pre>
@@ -53,6 +54,8 @@ client = FlightSQLClient(
     port=50051,
     insecure=True,
 )
+# Supply Authorization: Bearer YOUR_FLIGHT_API_KEY using the
+# authentication/header option supported by your Flight SQL client.
 info = client.execute("SELECT count(*) FROM ducklake.main.loans")
 table = client.do_get(info.endpoints[0].ticket)
 print(table.read_all())</code></pre>
@@ -61,7 +64,8 @@ print(table.read_all())</code></pre>
   <section>
     <h2>Schema</h2>
     <p>
-      Table: <code>ducklake.main.loans</code> — 113 columns, ~751M rows, 32 quarters.
+      Fannie table: <code>ducklake.main.loans</code> — 113 columns, ~3.325B loan-month records.<br />
+      Ginnie table: <code>ducklake.main.ginnie_loans</code> — 60 columns, ~420.5M disclosure records.
     </p>
 
     <h3>Key Columns</h3>
@@ -80,8 +84,8 @@ print(table.read_all())</code></pre>
         <tr><td><code>co_borrower_credit_score_at_origination</code></td><td>Int32</td><td>Co-borrower credit score (nullable)</td></tr>
         <tr><td><code>first_time_home_buyer_indicator</code></td><td>Utf8</td><td>Y, N, 7, 9</td></tr>
         <tr><td><code>loan_purpose</code></td><td>Utf8</td><td>P, R, C</td></tr>
-        <tr><td><code>origination_date</code></td><td>Utf8</td><td>Loan origination date (YYYYMM)</td></tr>
-        <tr><td><code>maturity_date</code></td><td>Utf8</td><td>Loan maturity date (YYYYMM)</td></tr>
+        <tr><td><code>origination_date</code></td><td>Utf8</td><td>Loan origination date (MMYYYY in the Fannie table)</td></tr>
+        <tr><td><code>maturity_date</code></td><td>Utf8</td><td>Loan maturity date (MMYYYY in the Fannie table)</td></tr>
         <tr><td><code>number_of_borrowers</code></td><td>Float64</td><td>Number of borrowers</td></tr>
       </tbody>
     </table>
@@ -96,12 +100,13 @@ print(table.read_all())</code></pre>
     <table>
       <tbody>
         <tr><th>Rule</th><th>Details</th></tr>
-        <tr><td><code>SELECT</code> only</td><td>INSERT, UPDATE, DELETE are blocked</td></tr>
+        <tr><td><code>SELECT</code> only</td><td>INSERT, UPDATE, DELETE are blocked by the browser client</td></tr>
         <tr><td><code>GROUP BY</code> or <code>LIMIT</code> required</td><td>Prevent unbounded <code>SELECT *</code></td></tr>
         <tr><td>Aggregate exception</td><td>Queries with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code> allowed without GROUP BY/LIMIT</td></tr>
         <tr><td><code>LIMIT</code> cap</td><td>Maximum 10,000 rows per query</td></tr>
       </tbody>
     </table>
+    <p class="note">These SQL limits are browser safeguards. Native API keys should only be issued to trusted analysts because the Flight endpoint accepts broader SQL.</p>
   </section>
 
   <section>
@@ -111,15 +116,9 @@ print(table.read_all())</code></pre>
         <tr><th>Year</th><th style="text-align:right">Rows</th><th>Notes</th></tr>
       </thead>
       <tbody>
-        <tr><td>2018</td><td style="text-align:right">78M</td><td>Pre-COVID baseline</td></tr>
-        <tr><td>2019</td><td style="text-align:right">79M</td><td>Steady market</td></tr>
-        <tr><td>2020</td><td style="text-align:right">235M</td><td>COVID refi boom</td></tr>
-        <tr><td>2021</td><td style="text-align:right">236M</td><td>Peak refi era</td></tr>
-        <tr><td>2022</td><td style="text-align:right">73M</td><td>Market cooling</td></tr>
-        <tr><td>2023</td><td style="text-align:right">27M</td><td>Rate hikes</td></tr>
-        <tr><td>2024</td><td style="text-align:right">17M</td><td>Continued decline</td></tr>
-        <tr><td>2025</td><td style="text-align:right">6M</td><td>Low-volume market</td></tr>
-        <tr class="total"><td><strong>Total</strong></td><td style="text-align:right"><strong>~751M</strong></td><td>32 quarters</td></tr>
+        <tr><td>Fannie 2000–2025</td><td style="text-align:right">3.325B</td><td>104 acquisition quarters</td></tr>
+        <tr><td>Ginnie 2023–2026</td><td style="text-align:right">420.5M</td><td>12 disclosure quarters</td></tr>
+        <tr class="total"><td><strong>Total</strong></td><td style="text-align:right"><strong>~3.75B</strong></td><td>Both agency tables</td></tr>
       </tbody>
     </table>
   </section>

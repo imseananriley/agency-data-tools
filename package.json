@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "refresh-dashboard-data": "python3 scripts/refresh-dashboard-data.py"
   },
   "keywords": [],
   "author": "",

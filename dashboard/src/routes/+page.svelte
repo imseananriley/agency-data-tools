@@ -3,16 +3,23 @@
 </script>
 
 <svelte:head>
-  <title>Fannie Mae Loan Performance — DataFusion Analytics</title>
+  <title>Agency Mortgage Performance — DataFusion Analytics</title>
 </svelte:head>
 
 <div class="landing">
   <header>
-    <h1>🏠 Fannie Mae Loan Performance</h1>
-    <p class="subtitle">751 million rows · 32 quarters (2018–2025) · Apache DataFusion + DuckLake</p>
+    <h1>🏠 Agency Mortgage Performance</h1>
+    <p class="subtitle">3.75 billion records · Fannie Mae + Ginnie Mae · Apache DataFusion + DuckLake</p>
   </header>
 
   <div class="cards">
+    <a href="/dashboard" class="card featured">
+      <span class="card-icon">◫</span>
+      <h2>Performance Overview</h2>
+      <p>Curated portfolio views, data-quality checks, and FRED primary mortgage rates for prepayment and credit analysis.</p>
+      <span class="card-link">Open dashboard →</span>
+    </a>
+
     <a href="/query" class="card">
       <span class="card-icon">⚡</span>
       <h2>Query Editor</h2>
@@ -31,8 +38,8 @@
   <section class="about">
     <h2>About</h2>
     <p>
-      This is a local-first analytics pipeline for Fannie Mae single-family loan performance data.
-      The full dataset — 751 million rows across 32 quarters from 2018 to 2025 — is stored in a
+      This is a local-first analytics pipeline for Fannie Mae and Ginnie Mae mortgage performance data.
+      The catalog contains more than 3.7 billion performance and disclosure records stored in a
       <strong>DuckLake</strong> catalog backed by Apache Parquet files and queried through an
       <strong>Apache DataFusion Flight SQL</strong> server.
     </p>
@@ -86,7 +93,7 @@
 
   .cards {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 1.5rem;
     margin-bottom: 3rem;
   }
@@ -107,6 +114,8 @@
     border-color: var(--primary);
     transform: translateY(-2px);
   }
+
+  .card.featured { border-color: rgba(56, 189, 248, 0.45); }
 
   .card-icon {
     font-size: 2rem;
@@ -191,5 +200,9 @@
 
   footer a:hover {
     color: var(--text);
+  }
+
+  @media (max-width: 760px) {
+    .cards { grid-template-columns: 1fr; }
   }
 </style>

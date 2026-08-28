@@ -3,6 +3,18 @@ set -e
 
 echo "=== Fannie Mae Flight SQL ==="
 
+: "${APP_PASSWORD:?APP_PASSWORD must be set}"
+: "${FLIGHT_API_KEY:?FLIGHT_API_KEY must be set}"
+
+if [ "${#APP_PASSWORD}" -lt 12 ]; then
+  echo "APP_PASSWORD must contain at least 12 characters" >&2
+  exit 1
+fi
+if [ "${#FLIGHT_API_KEY}" -lt 24 ]; then
+  echo "FLIGHT_API_KEY must contain at least 24 characters" >&2
+  exit 1
+fi
+
 # ── Start Flight SQL server ──
 echo "[1/2] Starting Flight SQL on :50051..."
 /app/flight-sql-server --data-dir /app/data --bind 0.0.0.0:50051 &
@@ -20,9 +32,9 @@ for i in $(seq 1 30); do
 done
 
 # ── Start SvelteKit + proxy server ──
-echo "[2/2] Starting server on :8765 (password: ${APP_PASSWORD})..."
+echo "[2/2] Starting authenticated server on :8765..."
 cd /app
-APP_PASSWORD="${APP_PASSWORD}" node server.mjs &
+APP_PASSWORD="${APP_PASSWORD}" FLIGHT_API_KEY="${FLIGHT_API_KEY}" node server.mjs &
 PROXY_PID=$!
 
 # ── Optional Cloudflare Tunnel ──
@@ -48,7 +60,7 @@ fi
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  App:     http://localhost:8765"
-echo "  Auth:    password = ${APP_PASSWORD}"
+echo "  Auth:    enabled"
 if [ -n "${TUNNEL_URL:-}" ]; then
   echo "  Web:     $TUNNEL_URL"
 fi

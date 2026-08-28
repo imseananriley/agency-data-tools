@@ -6,14 +6,15 @@ use arrow_flight::flight_service_server::FlightServiceServer;
 use clap::Parser;
 use datafusion::prelude::*;
 use datafusion_ducklake::{
-    DuckLakeCatalog, DuckLakeTableWriter, MetadataProvider, MetadataWriter,
-    SqliteMetadataProvider, SqliteMetadataWriter, register_ducklake_functions,
+    register_ducklake_functions, DuckLakeCatalog, DuckLakeTableWriter, MetadataProvider,
+    MetadataWriter, SqliteMetadataProvider, SqliteMetadataWriter,
 };
 use datafusion_flight_sql_server::service::FlightSqlService;
 use object_store::local::LocalFileSystem;
 use tonic_web::GrpcWebLayer;
 use tower_http::cors::CorsLayer;
 
+mod auth;
 mod lock;
 
 #[derive(Parser)]
@@ -45,7 +46,10 @@ async fn main() -> Result<()> {
         println!("Initializing DuckLake catalog at {}", catalog_db.display());
         initialize_catalog(&conn_str, &args).await?;
     } else {
-        println!("Using existing DuckLake catalog at {}", catalog_db.display());
+        println!(
+            "Using existing DuckLake catalog at {}",
+            catalog_db.display()
+        );
     }
 
     // --- Phase 2: Open catalog and register with DataFusion ---
@@ -75,10 +79,20 @@ async fn main() -> Result<()> {
     let service = FlightSqlService::new(ctx.state());
     let svc = FlightServiceServer::new(service);
 
+    let api_key = std::env::var("FLIGHT_API_KEY")
+        .ok()
+        .filter(|k| !k.is_empty());
+    if api_key.is_some() {
+        println!("Flight SQL auth: API key required (Authorization: Bearer <key>)");
+    } else {
+        println!("Flight SQL auth: DISABLED (no FLIGHT_API_KEY set)");
+    }
+
     tonic::transport::Server::builder()
         .accept_http1(true)
         .layer(CorsLayer::permissive())
         .layer(GrpcWebLayer::new())
+        .layer(auth::ApiKeyLayer::new(api_key))
         .add_service(svc)
         .serve(addr)
         .await?;
@@ -116,9 +130,7 @@ async fn initialize_catalog(conn_str: &str, args: &Args) -> Result<()> {
         Arc::new(LocalFileSystem::new()),
     )?;
 
-    let result = table_writer
-        .write_table("main", "loans", &batches)
-        .await?;
+    let result = table_writer.write_table("main", "loans", &batches).await?;
     println!(
         "Wrote {} rows across {} file(s) — snapshot {}, table {}",
         result.records_written, result.files_written, result.snapshot_id, result.table_id

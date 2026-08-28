@@ -1,0 +1,24 @@
+[package]
+name = "mortgage-model"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Rust/Ferrolearn prepayment and credit hazard model trainer"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+ndarray = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The requested Corvidae fork has no release tags and its README version lags
+# the manifests. Pin every Ferrolearn crate to the reviewed commit so builds do
+# not silently change when main moves.
+ferrolearn-core = { git = "https://github.com/Corvidae-Coding-Projects/ferrolearn", rev = "ad5058eb94c60f39ed76e276230a07c421b74742" }
+ferrolearn-linear = { git = "https://github.com/Corvidae-Coding-Projects/ferrolearn", rev = "ad5058eb94c60f39ed76e276230a07c421b74742" }
+ferrolearn-metrics = { git = "https://github.com/Corvidae-Coding-Projects/ferrolearn", rev = "ad5058eb94c60f39ed76e276230a07c421b74742" }
+ferrolearn-model-sel = { git = "https://github.com/Corvidae-Coding-Projects/ferrolearn", rev = "ad5058eb94c60f39ed76e276230a07c421b74742" }
+ferrolearn-preprocess = { git = "https://github.com/Corvidae-Coding-Projects/ferrolearn", rev = "ad5058eb94c60f39ed76e276230a07c421b74742" }

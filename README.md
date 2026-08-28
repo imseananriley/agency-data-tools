@@ -1,6 +1,8 @@
-# Fannie Mae Loan Performance — DataFusion Analytics
+# Agency Mortgage Performance — DataFusion Analytics
 
-Full pipeline for Fannie Mae single-family loan performance data: fetch, convert, store, and query **~751 million rows** across 32 quarters (2018–2025) using Apache DataFusion and [DuckLake](https://github.com/datafusion-contrib/datafusion-ducklake).
+Local analytics pipeline for Fannie Mae and Ginnie Mae mortgage performance data.
+The live DuckLake catalog contains **3.325 billion Fannie loan-month records**
+and **420.5 million Ginnie disclosure records** queried with Apache DataFusion.
 
 ## Architecture
 
@@ -40,46 +42,61 @@ cd flight-server
 ./target/release/add-quarter --data-dir data --parquet data/2024Q1.parquet --max-memory-mb 4000
 rm data/2024Q1.parquet
 
-# Start the server + proxy
-./target/release/flight-sql-server --data-dir data --parquet data/seed.parquet &
-cd public && APP_PASSWORD=demo node server.mjs &
+# Return to the repository root, build the dashboard, and start the
+# authenticated local-only container.
+cd ..
+export APP_PASSWORD='your-long-browser-password'
+export FLIGHT_API_KEY='your-long-random-flight-api-key'
+./docker-up.sh --dashboard
 
-# Open http://localhost:8765 — password: demo
+# Open http://localhost:8765
 ```
 
 ### Docker
 
-```bash
-cd flight-server
-docker build -t fannie-flight .
-docker run -d --name fannie-flight \
-  -p 8765:8765 \
-  -v ./data:/app/data \
-  -e APP_PASSWORD=yourpass \
-  -e TUNNEL=1 \
-  fannie-flight:latest
-```
+Use `./docker-up.sh --dashboard`. Add `--tunnel` only for an ephemeral
+Cloudflare quick tunnel; the normal deployment uses the named host tunnel.
 
 Set `TUNNEL=1` to auto-start a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) for public access via `*.trycloudflare.com`.
 
 ## Dataset
 
-**32 quarters** (2018 Q1 – 2025 Q4), ~751 million rows.
+**116 loaded quarters** and ~3.745 billion total records.
 
-| Year | Rows | Notes |
-|------|-----:|-------|
-| 2018 | 78M | Pre-COVID baseline |
-| 2019 | 79M | Steady market |
-| 2020 | 235M | COVID refi boom (Q4: 80M) |
-| 2021 | 236M | Peak refi era (Q1: 73M) |
-| 2022 | 73M | Market cooling |
-| 2023 | 27M | Rate hikes hit originations |
-| 2024 | 17M | Continued decline |
-| 2025 | 6M | Low-volume market (Q4: 0.5M) |
+| Dataset | Coverage | Records |
+|---------|----------|--------:|
+| Fannie `loans` | 2000 Q1 – 2025 Q4 | 3,324,981,224 |
+| Ginnie `ginnie_loans` | 2023 Q2 – 2026 Q1 | 420,506,209 |
 
 **Schema:** 113 columns — loan characteristics, borrower credit, property details, performance flags. See [CRT File Layout PDF](http://capitalmarkets.fanniemae.com/sites/capmrkt/files/2023-06/crt-file-layout-and-glossary.pdf).
 
-The 2025 Q4 data (effective date: July 2026) is the most recent available. Fannie Mae releases with a ~6-month lag; 2026 Q1 is not yet published.
+Fannie performance dates use `MMYYYY`; Ginnie `as_of_date` values use `YYYYMM`.
+Keep this difference explicit in queries and modeling features.
+
+## Internal Dashboard
+
+The `/dashboard` route provides catalog coverage, data-quality warnings, monthly
+15- and 30-year primary mortgage rates from FRED, and curated portfolio queries.
+Refresh its small static snapshot after catalog changes:
+
+```bash
+pnpm refresh-dashboard-data
+```
+
+The script opens `catalog.db` read-only and does not scan raw Parquet files. It
+downloads only the public `MORTGAGE30US` and `MORTGAGE15US` FRED CSV series.
+
+## Rust modeling
+
+The `modeling/` crate is the dedicated Rust/Ferrolearn training boundary for the
+combined agency prepayment and credit work. It uses one shared, bounded feature
+extract and fits separate one-month prepayment and credit-event hazard models
+with chronological validation. Ferrolearn is pinned to a reviewed Git commit
+because the requested fork does not currently publish release tags.
+
+See [`modeling/README.md`](modeling/README.md) for the input contract, outcome
+mapping assumptions, and training command. Never point the in-memory trainer at
+the full DuckLake catalog; materialize a deterministic sample first.
 
 ## Project Structure
 
@@ -106,6 +123,9 @@ The 2025 Q4 data (effective date: July 2026) is the most recent available. Fanni
 │   └── data/                        # (bind-mounted) DuckLake catalog
 │       ├── catalog.db               # SQLite metadata
 │       └── datalake/                 # UUID-named Parquet chunks
+├── modeling/                         # Rust + Ferrolearn dual-hazard trainer
+│   ├── Cargo.toml                    # Ferrolearn dependencies pinned by Git rev
+│   └── src/main.rs                   # Time-split prepayment + credit baselines
 ├── wasm-query/                      # DataFusion WASM demo (separate branch)
 ├── test-data/                       # Source Parquet files (backup copies)
 ├── docs/                            # Implementation notes
@@ -159,7 +179,12 @@ GROUP BY 1 ORDER BY 1;
 Copy `.env.example` to `.env` and fill in:
 
 - `FANNIE_CLIENT_ID` / `FANNIE_CLIENT_SECRET` — Fannie Mae developer portal app
-- `APP_PASSWORD` — password for the browser query UI (default: `demo`)
+- `APP_PASSWORD` — browser login password (12+ characters; no default)
+- `FLIGHT_API_KEY` — native Flight bearer token (24+ characters)
+
+The Docker launcher binds ports 8765 and 50051 to localhost. The named
+Cloudflare Tunnel exposes only the authenticated web proxy. Native Flight
+clients must send `Authorization: Bearer <FLIGHT_API_KEY>`.
 
 ## API Reference
 

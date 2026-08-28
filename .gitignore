@@ -51,3 +51,6 @@ LoanPerf_*.txt
 LoanPerf_*.csv
 test-data/ginnie_*.parquet
 test-data/fannie_*.parquet
+.reload-progress.txt
+__pycache__/
+*.pyc

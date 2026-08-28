@@ -1,5 +1,6 @@
-import { connect } from '@sparrowflight/js';
 import type { ArrowTable } from 'apache-arrow';
+
+type SparrowClient = Awaited<ReturnType<(typeof import('@sparrowflight/js'))['connect']>>;
 
 interface QueryResult {
   table: ArrowTable;
@@ -8,7 +9,7 @@ interface QueryResult {
 }
 
 export class FlightClient {
-  private client: Awaited<ReturnType<typeof connect>> | null = null;
+  private client: SparrowClient | null = null;
   private token: string;
 
   constructor(token: string) {
@@ -17,6 +18,9 @@ export class FlightClient {
 
   async init(): Promise<void> {
     if (this.client) return;
+    // This package targets the browser. Loading it lazily keeps SvelteKit's
+    // server-side renderer from trying to resolve it in the runtime image.
+    const { connect } = await import('@sparrowflight/js');
     this.client = await connect({
       endpoint: window.location.origin,
       headers: this.token ? { 'x-auth-token': this.token } : {},

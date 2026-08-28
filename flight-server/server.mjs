@@ -1,12 +1,35 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, request } from "node:http";
 
 const PORT = 8765;
 const FLIGHT_PORT = 50051;
 const SVELTE_PORT = 3000;
-const PASSWORD = process.env.APP_PASSWORD || "demo";
+const PASSWORD = process.env.APP_PASSWORD || "";
+const FLIGHT_API_KEY = process.env.FLIGHT_API_KEY || "";
+const LOGIN_WINDOW_MS = 60_000;
+const MAX_LOGIN_ATTEMPTS = 5;
+
+if (PASSWORD.length < 12) {
+  throw new Error("APP_PASSWORD must be set and contain at least 12 characters");
+}
+if (FLIGHT_API_KEY.length < 24) {
+  throw new Error("FLIGHT_API_KEY must be set and contain at least 24 characters");
+}
+
+const SESSION_TOKEN = createHmac("sha256", PASSWORD)
+  .update("agency-data-tools/session/v1")
+  .digest("hex");
+const loginAttempts = new Map();
 
 // ── Start SvelteKit ──
-const { server: svelteServer } = await import("./dashboard/build/index.js");
+await import("./dashboard/build/index.js");
+
+function safeEqual(actual, expected) {
+  if (typeof actual !== "string" || typeof expected !== "string") return false;
+  const actualBytes = Buffer.from(actual);
+  const expectedBytes = Buffer.from(expected);
+  return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+}
 
 function parseCookies(header) {
   const c = {};
@@ -20,11 +43,32 @@ function parseCookies(header) {
 
 function isAuthenticated(req) {
   const cookies = parseCookies(req.headers.cookie);
-  if (cookies.auth) return true;
-  if (req.headers["x-auth-token"] === PASSWORD) return true;
-  const auth = req.headers["authorization"] || "";
-  if (auth === `Bearer ${PASSWORD}`) return true;
-  return false;
+  return safeEqual(cookies.auth, SESSION_TOKEN);
+}
+
+function clientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  return (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0])?.trim()
+    || req.socket.remoteAddress
+    || "unknown";
+}
+
+function mayAttemptLogin(ip) {
+  const now = Date.now();
+  const recent = (loginAttempts.get(ip) || []).filter((time) => now - time < LOGIN_WINDOW_MS);
+  recent.push(now);
+  loginAttempts.set(ip, recent);
+  return recent.length <= MAX_LOGIN_ATTEMPTS;
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
 }
 
 function serveLogin(res, error) {
@@ -53,8 +97,8 @@ button:hover{opacity:0.85}
 </head>
 <body>
 <div class="box">
-  <h1>🏠 Fannie Mae Loan Data</h1>
-  <p class="desc">751M rows &middot; 32 quarters &middot; DataFusion Flight SQL</p>
+  <h1>🏠 Agency Mortgage Data</h1>
+  <p class="desc">3.75B records &middot; Fannie Mae + Ginnie Mae &middot; Flight SQL</p>
   ${errHtml}
   <form method="POST" action="/login">
     <input type="password" name="password" placeholder="Password" autofocus>
@@ -65,21 +109,20 @@ button:hover{opacity:0.85}
 </html>`);
 }
 
-function proxyToTarget(targetPort, req, res) {
+function proxyToTarget(targetPort, req, res, extraHeaders = {}) {
   const opts = {
     hostname: "127.0.0.1",
     port: targetPort,
     path: req.url,
     method: req.method,
-    headers: { ...req.headers, host: `127.0.0.1:${targetPort}` },
+    headers: {
+      ...req.headers,
+      ...extraHeaders,
+      host: `127.0.0.1:${targetPort}`,
+    },
   };
   const proxy = request(opts, (targetRes) => {
-    res.writeHead(targetRes.statusCode, {
-      ...targetRes.headers,
-      "access-control-allow-origin": "*",
-      "access-control-allow-headers": "*",
-      "access-control-allow-methods": "*",
-    });
+    res.writeHead(targetRes.statusCode, targetRes.headers);
     targetRes.pipe(res);
   });
   proxy.on("error", () => {
@@ -100,27 +143,39 @@ function isGrpc(req) {
 
 // ── Main proxy server ──
 createServer(async (req, res) => {
-  // CORS preflight
+  // Same-origin preflight only. The public app does not expose a cross-origin API.
   if (req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "*",
-      "Access-Control-Allow-Methods": "*",
-    });
+    if (!sameOrigin(req)) {
+      res.writeHead(403);
+      res.end("Cross-origin requests are not allowed");
+      return;
+    }
+    res.writeHead(204);
     res.end();
     return;
   }
 
   // Login
   if (req.method === "POST" && req.url === "/login") {
+    const ip = clientIp(req);
+    if (!mayAttemptLogin(ip)) {
+      res.writeHead(429, { "Retry-After": "60" });
+      res.end("Too many login attempts");
+      return;
+    }
     let body = "";
-    req.on("data", (c) => (body += c));
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 4096) req.destroy();
+    });
     req.on("end", () => {
       const params = new URLSearchParams(body);
-      if (params.get("password") === PASSWORD) {
+      if (safeEqual(params.get("password"), PASSWORD)) {
+        loginAttempts.delete(ip);
+        const isHttps = req.headers["x-forwarded-proto"] === "https";
         res.writeHead(302, {
           Location: "/",
-          "Set-Cookie": "auth=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400",
+          "Set-Cookie": `auth=${SESSION_TOKEN}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${isHttps ? "; Secure" : ""}`,
         });
         res.end();
       } else {
@@ -146,15 +201,17 @@ createServer(async (req, res) => {
   if (isGrpc(req)) {
     // Log the query
     const ts = new Date().toISOString();
-    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?";
+    const ip = clientIp(req);
     console.log(`[${ts}] query from ${ip}`);
-    proxyToTarget(FLIGHT_PORT, req, res);
+    proxyToTarget(FLIGHT_PORT, req, res, {
+      authorization: `Bearer ${FLIGHT_API_KEY}`,
+    });
     return;
   }
 
   // Everything else → SvelteKit
   proxyToTarget(SVELTE_PORT, req, res);
 }).listen(PORT, () => {
-  console.log(`Serving on http://localhost:${PORT}  (password: ${PASSWORD})`);
+  console.log(`Serving authenticated app on http://localhost:${PORT}`);
   console.log(`SvelteKit → :${SVELTE_PORT}  |  Flight SQL → :${FLIGHT_PORT}`);
 });

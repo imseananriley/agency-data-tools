@@ -19,6 +19,8 @@
   let loading = $state(true);
   let error = $state('');
   let info = $state({ sql: '', elapsedMs: 0, rowCount: 0 });
+  let backHref = $state('/query');
+  let backLabel = $state('Back to query editor');
   let initialized = false;
 
   onMount(async () => {
@@ -28,6 +30,10 @@
     if (!result) { goto('/'); return; }
 
     info = { sql: result.sql, elapsedMs: result.elapsedMs, rowCount: result.table.numRows };
+    if (result.view) {
+      backHref = '/dashboard';
+      backLabel = 'Back to dashboard';
+    }
 
     try {
       // Init Perspective WASM (once)
@@ -71,10 +77,11 @@
       }
 
       await viewer.restore({
-        plugin: 'Datagrid',
+        plugin: result.view?.plugin || 'Datagrid',
         theme: 'Pro Dark',
-        settings: false,
-        columns,
+        settings: true,
+        columns: result.view?.columns || columns,
+        group_by: result.view?.groupBy || [],
         columns_config: cfg,
       });
     } catch (e: any) {
@@ -109,12 +116,12 @@
 </script>
 
 <svelte:head>
-  <title>Query Results — Fannie Mae</title>
+  <title>Query Results — Agency Mortgage Data</title>
 </svelte:head>
 
 <div class="viewer-page">
   <header>
-    <a href="/" class="back-link">← Back to editor</a>
+    <a href={backHref} class="back-link">← {backLabel}</a>
     <div class="meta">
       <span class="row-count">{info.rowCount.toLocaleString()} rows</span>
       <span class="elapsed">{info.elapsedMs}ms</span>
