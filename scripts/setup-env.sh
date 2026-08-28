@@ -3,6 +3,7 @@
 # Usage: ./scripts/setup-env.sh
 
 set -e
+umask 077
 
 SECRETS_FILE="secrets/datadynamics.yaml"
 ENV_FILE=".env"
@@ -26,17 +27,17 @@ cat > "$ENV_FILE" << EOF
 FANNIE_CLIENT_ID=$CLIENT_ID
 FANNIE_CLIENT_SECRET=$CLIENT_SECRET
 
-# Cloudflare R2 (generate via: pnpm wrangler r2 bucket list)
-# Then create an R2 API token:
-# pnpm wrangler r2 bucket create fannie-mae-poc
-R2_ACCOUNT_ID=1c4f9d44ccb174100f3d15ee3528f166
+# Optional object-storage credentials. Fill these locally if needed.
+R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
+
+# Local application authentication. Generate unique random values.
+APP_PASSWORD=
+FLIGHT_API_KEY=
 EOF
 
 echo "✅ Created $ENV_FILE with Fannie Mae credentials"
 echo ""
-echo "⚠️  R2 credentials not set. To generate them:"
-echo "   1. Go to https://dash.cloudflare.com/?to=/:account/r2/api-tokens"
-echo "   2. Create an API token with read/write access to 'fannie-mae-poc'"
-echo "   3. Add the values to .env"
+echo "⚠️  Fill in APP_PASSWORD and FLIGHT_API_KEY before starting the app."
+echo "   Add optional object-storage credentials only if ingestion needs them."

@@ -65,8 +65,16 @@ fn build_schema() -> Arc<Schema> {
         Field::new("original_cltv", DataType::Int32, true),
         Field::new("number_of_borrowers", DataType::Int32, true),
         Field::new("dti", DataType::Int32, true),
-        Field::new("borrower_credit_score_at_origination", DataType::Int32, true),
-        Field::new("co_borrower_credit_score_at_origination", DataType::Int32, true),
+        Field::new(
+            "borrower_credit_score_at_origination",
+            DataType::Int32,
+            true,
+        ),
+        Field::new(
+            "co_borrower_credit_score_at_origination",
+            DataType::Int32,
+            true,
+        ),
         Field::new("first_time_home_buyer_indicator", DataType::Utf8, true),
         Field::new("loan_purpose", DataType::Utf8, true),
         Field::new("property_type", DataType::Utf8, true),
@@ -84,7 +92,11 @@ fn build_schema() -> Arc<Schema> {
         Field::new("current_loan_delinquency_status", DataType::Utf8, true),
         Field::new("loan_payment_history", DataType::Utf8, true),
         Field::new("modification_flag", DataType::Utf8, true),
-        Field::new("mortgage_insurance_cancellation_indicator", DataType::Utf8, true),
+        Field::new(
+            "mortgage_insurance_cancellation_indicator",
+            DataType::Utf8,
+            true,
+        ),
         Field::new("zero_balance_code", DataType::Utf8, true),
         Field::new("zero_balance_effective_date", DataType::Utf8, true),
         Field::new("upb_at_removal", DataType::Float64, true),
@@ -96,32 +108,68 @@ fn build_schema() -> Arc<Schema> {
         Field::new("foreclosure_date", DataType::Utf8, true),
         Field::new("disposition_date", DataType::Utf8, true),
         Field::new("foreclosure_costs", DataType::Float64, true),
-        Field::new("property_preservation_and_repair_costs", DataType::Float64, true),
+        Field::new(
+            "property_preservation_and_repair_costs",
+            DataType::Float64,
+            true,
+        ),
         Field::new("asset_recovery_costs", DataType::Float64, true),
         Field::new("misc_holding_expenses_and_credits", DataType::Float64, true),
-        Field::new("associated_taxes_for_holding_property", DataType::Float64, true),
+        Field::new(
+            "associated_taxes_for_holding_property",
+            DataType::Float64,
+            true,
+        ),
         Field::new("net_sales_proceeds", DataType::Float64, true),
         Field::new("credit_enhancement_proceeds", DataType::Float64, true),
         Field::new("repurchase_make_whole_proceeds", DataType::Float64, true),
         Field::new("other_foreclosure_proceeds", DataType::Float64, true),
-        Field::new("modification_non_interest_bearing_upb", DataType::Float64, true),
+        Field::new(
+            "modification_non_interest_bearing_upb",
+            DataType::Float64,
+            true,
+        ),
         Field::new("principal_forgiveness_amount", DataType::Float64, true),
         Field::new("original_list_start_date", DataType::Utf8, true),
         Field::new("original_list_price", DataType::Float64, true),
         Field::new("current_list_start_date", DataType::Utf8, true),
         Field::new("current_list_price", DataType::Float64, true),
         Field::new("borrower_credit_score_at_issuance", DataType::Int32, true),
-        Field::new("co_borrower_credit_score_at_issuance", DataType::Int32, true),
+        Field::new(
+            "co_borrower_credit_score_at_issuance",
+            DataType::Int32,
+            true,
+        ),
         Field::new("borrower_credit_score_current", DataType::Int32, true),
         Field::new("co_borrower_credit_score_current", DataType::Int32, true),
         Field::new("mortgage_insurance_type", DataType::Utf8, true),
         Field::new("servicing_activity_indicator", DataType::Utf8, true),
-        Field::new("current_period_modification_loss_amount", DataType::Float64, true),
-        Field::new("cumulative_modification_loss_amount", DataType::Float64, true),
-        Field::new("current_period_credit_event_net_gain_or_loss", DataType::Float64, true),
-        Field::new("cumulative_credit_event_net_gain_or_loss", DataType::Float64, true),
+        Field::new(
+            "current_period_modification_loss_amount",
+            DataType::Float64,
+            true,
+        ),
+        Field::new(
+            "cumulative_modification_loss_amount",
+            DataType::Float64,
+            true,
+        ),
+        Field::new(
+            "current_period_credit_event_net_gain_or_loss",
+            DataType::Float64,
+            true,
+        ),
+        Field::new(
+            "cumulative_credit_event_net_gain_or_loss",
+            DataType::Float64,
+            true,
+        ),
         Field::new("special_eligibility_program", DataType::Utf8, true),
-        Field::new("foreclosure_principal_write_off_amount", DataType::Float64, true),
+        Field::new(
+            "foreclosure_principal_write_off_amount",
+            DataType::Float64,
+            true,
+        ),
         Field::new("relocation_mortgage_indicator", DataType::Utf8, true),
         Field::new("zero_balance_code_change_date", DataType::Utf8, true),
         Field::new("loan_holdback_indicator", DataType::Utf8, true),
@@ -129,7 +177,11 @@ fn build_schema() -> Arc<Schema> {
         Field::new("delinquent_accrued_interest", DataType::Float64, true),
         Field::new("property_valuation_method", DataType::Utf8, true),
         Field::new("high_balance_loan_indicator", DataType::Utf8, true),
-        Field::new("arm_initial_fixed_rate_period_le_5yr_indicator", DataType::Utf8, true),
+        Field::new(
+            "arm_initial_fixed_rate_period_le_5yr_indicator",
+            DataType::Utf8,
+            true,
+        ),
         Field::new("arm_product_type", DataType::Utf8, true),
         Field::new("initial_fixed_rate_period", DataType::Int32, true),
         Field::new("interest_rate_adjustment_frequency", DataType::Int32, true),
@@ -137,9 +189,21 @@ fn build_schema() -> Arc<Schema> {
         Field::new("next_payment_change_date", DataType::Utf8, true),
         Field::new("arm_index", DataType::Utf8, true),
         Field::new("arm_cap_structure", DataType::Utf8, true),
-        Field::new("initial_interest_rate_cap_up_percent", DataType::Float64, true),
-        Field::new("periodic_interest_rate_cap_up_percent", DataType::Float64, true),
-        Field::new("lifetime_interest_rate_cap_up_percent", DataType::Float64, true),
+        Field::new(
+            "initial_interest_rate_cap_up_percent",
+            DataType::Float64,
+            true,
+        ),
+        Field::new(
+            "periodic_interest_rate_cap_up_percent",
+            DataType::Float64,
+            true,
+        ),
+        Field::new(
+            "lifetime_interest_rate_cap_up_percent",
+            DataType::Float64,
+            true,
+        ),
         Field::new("mortgage_margin", DataType::Float64, true),
         Field::new("arm_balloon_indicator", DataType::Utf8, true),
         Field::new("arm_plan_number", DataType::Int32, true),
@@ -148,7 +212,11 @@ fn build_schema() -> Arc<Schema> {
         Field::new("deal_name", DataType::Utf8, true),
         Field::new("repurchase_make_whole_proceeds_flag", DataType::Utf8, true),
         Field::new("alternative_delinquency_resolution", DataType::Utf8, true),
-        Field::new("alternative_delinquency_resolution_count", DataType::Int32, true),
+        Field::new(
+            "alternative_delinquency_resolution_count",
+            DataType::Int32,
+            true,
+        ),
         Field::new("total_deferral_amount", DataType::Float64, true),
         // Extra field beyond the June 2023 PDF (appears in 2024 Q1 data)
         Field::new("extra_field_109", DataType::Utf8, true),
@@ -175,7 +243,7 @@ async fn main() -> Result<()> {
 
         let year = &cli.year;
         let quarter = &cli.quarter;
-        let zip_path = format!("fannie_{year}_{quarter}.zip");
+        let zip_path = format!("zip-backup/fannie_{year}_{quarter}.zip");
         let csv_path = format!("fannie_{year}_{quarter}.csv");
 
         // Skip download+extract if CSV already cached on disk
@@ -218,7 +286,8 @@ async fn main() -> Result<()> {
     println!("✅ Read {row_count} rows");
 
     println!("💾 Writing Parquet: {}", cli.output);
-    df.write_parquet(&cli.output, DataFrameWriteOptions::new(), None).await?;
+    df.write_parquet(&cli.output, DataFrameWriteOptions::new(), None)
+        .await?;
     println!("✅ Parquet written ({} rows)", row_count);
 
     // --- Step 3: Upload to R2 if requested ---
@@ -253,8 +322,7 @@ fn extract_csv_from_zip(zip_path: &str, output_csv: &str) -> Result<()> {
 
 /// Get an OAuth2 access token from Fannie Mae using client credentials.
 async fn get_access_token() -> Result<String> {
-    let client_id =
-        std::env::var("FANNIE_CLIENT_ID").context("FANNIE_CLIENT_ID not set")?;
+    let client_id = std::env::var("FANNIE_CLIENT_ID").context("FANNIE_CLIENT_ID not set")?;
     let client_secret =
         std::env::var("FANNIE_CLIENT_SECRET").context("FANNIE_CLIENT_SECRET not set")?;
 
@@ -319,17 +387,12 @@ async fn upload_to_r2(path: &str, bucket: &str, key: &str) -> Result<()> {
     let account_id = std::env::var("R2_ACCOUNT_ID").context("R2_ACCOUNT_ID not set")?;
 
     let r2 = AmazonS3Builder::new()
-        .with_endpoint(format!(
-            "https://{account_id}.r2.cloudflarestorage.com"
-        ))
+        .with_endpoint(format!("https://{account_id}.r2.cloudflarestorage.com"))
         .with_region("auto")
         .with_bucket_name(bucket)
-        .with_access_key_id(
-            &std::env::var("R2_ACCESS_KEY_ID").context("R2_ACCESS_KEY_ID not set")?,
-        )
+        .with_access_key_id(&std::env::var("R2_ACCESS_KEY_ID").context("R2_ACCESS_KEY_ID not set")?)
         .with_secret_access_key(
-            &std::env::var("R2_SECRET_ACCESS_KEY")
-                .context("R2_SECRET_ACCESS_KEY not set")?,
+            &std::env::var("R2_SECRET_ACCESS_KEY").context("R2_SECRET_ACCESS_KEY not set")?,
         )
         .build()?;
 

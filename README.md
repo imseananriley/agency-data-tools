@@ -1,158 +1,132 @@
-# Agency Data Tools
+# Agency Mortgage Performance — DataFusion Analytics
 
-Fannie Mae loan performance data ingestion and analytics pipeline.
+Local analytics pipeline for Fannie Mae and Ginnie Mae mortgage-performance
+data. It combines Rust ingestion, a DuckLake catalog, an authenticated Flight
+SQL service, a SvelteKit dashboard, and a Rust/Ferrolearn modeling boundary.
 
-## Status
+## Security boundary
 
-**Pipeline working end-to-end** 🎉 — Fetches real data from Fannie Mae API, extracts ZIP, converts CSV → Parquet. 2024 Q1 = 4M rows, 1.28 GB CSV → 39 MB Parquet (33:1 compression).
+This repository is designed for local access only:
 
-### What Works
-- ✅ Cloudflare R2 bucket `fannie-mae-poc` created
-- ✅ Rust ingestion tool compiles (DataFusion CSV→Parquet conversion)
-- ✅ CSV→Parquet on test data works (pipe-delimited, no headers)
-- ✅ Wrangler CLI authenticated to Cloudflare
-- ✅ Fannie Mae API auth: `auth.pingone.com` → `x-public-access-token` header → 200 OK
-- ✅ Full pipeline: API → signed S3 URL → ZIP download → CSV extract → Parquet
-- ✅ 2024 Q1: 3,989,404 rows, 94 MB ZIP → 39 MB Parquet
-- ✅ Cloudflare skills installed (`.pi/skills/`)
-- ✅ Git repo pushed to GitHub
+- Docker publishes the web and Flight SQL ports on `127.0.0.1`.
+- Browser sessions require `APP_PASSWORD`.
+- Native Flight SQL requests require `FLIGHT_API_KEY`.
+- No Cloudflare Tunnel, Tailscale serving, SSH setup, public hostname, or remote
+  access credential belongs in this repository.
+- `.env`, `secrets/`, downloaded source data, catalogs, and Parquet files are
+  ignored by Git.
 
-### Resolved Auth Issue
-- The bug: code was hitting `fmsso-prod.fanniemae.com` for tokens (doesn't resolve)
-- The fix: use `auth.pingone.com/4c2b23f9-52b1-4f8f-aa1f-1d477590770c/as/token` (matches Fannie Mae's own Python reference client)
-- Auth header: `x-public-access-token: {token}` (not `Authorization: Bearer`)
+If remote access is ever required, configure it outside this repository and
+review it separately.
 
-### To Do
-- Upload Parquet files to R2
-- Fetch additional quarters/years
-- Build the SQLite/DataFusion Flight SQL endpoint described in `docs/phase-1-flight-server.md`
-- Build the browser Flight SQL client described in `docs/phase-2-browser-client.md`
+## Architecture
 
-## Project Structure
-
-```
-.
-├── ingest/                        # Rust ingestion tool
-│   ├── Cargo.toml                 # DataFusion, reqwest, object_store
-│   └── src/main.rs                # CLI: Fannie API → CSV → Parquet → R2
-├── test-data/
-│   ├── sample.csv                 # 5-row test CSV (pipe-delimited, no headers)
-│   └── sample.parquet             # Converted Parquet output
-├── scripts/
-│   └── setup-env.sh               # Reads secrets/datadynamics.yaml → .env
-├── .pi/skills/                    # Cloudflare agent skills
-├── secrets/                       # (gitignored) Fannie Mae credentials
-├── .env                           # (gitignored) Environment variables
-├── docs/                          # Flight SQL server and browser client plans
-├── .mcp.json                      # Cloudflare MCP servers
-└── README.md                      # This file
+```text
+Fannie/Ginnie source files
+          │
+          ▼
+Rust ingestion ──► Parquet ──► DuckLake catalog
+                                      │
+                                      ▼
+                              Flight SQL :50051
+                                      │
+                                      ▼
+                         authenticated proxy :8765
+                                      │
+                                      ▼
+                             SvelteKit dashboard
 ```
 
-## Setup (on a new machine)
+## Quick start
 
-### Prerequisites
-- Rust toolchain (edition 2024, tested with rustc 1.92)
-- pnpm (or npm)
-- Cloudflare account with R2 enabled
-- Fannie Mae developer portal account with an app for the Loan Performance History API
-
-### Credentials
-
-Copy `.env.example` to `.env` and fill in:
+Prerequisites: Rust, Docker, Node.js, and pnpm.
 
 ```bash
+# Build the Rust components.
+cd ingest && cargo build --release
+cd ../flight-server && cargo build --release --bin flight-sql-server --bin add-quarter
+cd ..
+
+# Load an already-downloaded Parquet quarter into DuckLake.
+cp test-data/2024Q1.parquet flight-server/data/
+cd flight-server
+./target/release/add-quarter \
+  --data-dir data \
+  --parquet data/2024Q1.parquet \
+  --max-memory-mb 4000
+rm data/2024Q1.parquet
+cd ..
+
+# Configure local authentication without committing the values.
 cp .env.example .env
+# Edit .env and replace every placeholder with a unique random value.
+
+# Build the dashboard and start the localhost-only container.
+./docker-up.sh --dashboard
 ```
 
-Required:
-- `FANNIE_CLIENT_ID` and `FANNIE_CLIENT_SECRET` — from Fannie Mae developer portal app
-- `R2_ACCOUNT_ID` — Cloudflare account ID (dashboard → right sidebar)
+Open `http://127.0.0.1:8765`. Native Flight clients connect to
+`grpc://127.0.0.1:50051` and send `Authorization: Bearer <FLIGHT_API_KEY>`.
 
-Optional (for programmatic R2 upload):
-- `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` — R2 API token (Cloudflare dashboard → R2 → API Tokens)
+## Data safety
 
-### Tools
+The local catalog can contain billions of records. Do not bulk-download or
+reprocess the full history during development. Reuse cached source files, load
+one quarter at a time, and never run `add-quarter` while the Flight server is
+using the same catalog.
+
+Downloaded ZIP, CSV, Parquet, DuckLake, and SQLite catalog files are not part of
+the Git repository.
+
+## Dashboard
+
+The `/dashboard` route provides catalog coverage, data-quality warnings,
+term-matched primary mortgage rates from FRED, and curated portfolio queries.
+Refresh its small static snapshot after catalog changes:
 
 ```bash
-# Install wrangler (already in pnpm deps)
-pnpm install
-
-# Authenticate wrangler
-pnpm wrangler login
-
-# Build the ingestion tool
-cd ingest && cargo build
+pnpm refresh-dashboard-data
 ```
 
-### Cloudflare Skills
+The refresh script opens `catalog.db` read-only and does not scan the raw
+Parquet files. It downloads only the public `MORTGAGE30US` and
+`MORTGAGE15US` FRED series.
 
-The Cloudflare agent skills are in `.pi/skills/`. Pi (or any Agent Skills-compatible agent) will auto-discover them.
+## Rust modeling
 
-Pi will prompt you to trust the project when first running in this directory.
+The `modeling/` crate uses Ferrolearn for a shared agency feature matrix and
+separate one-month prepayment and credit-event hazard models. Validation splits
+by reporting month, and the in-memory trainer rejects extracts larger than its
+configured safety limit.
 
-## Ingestion Tool Usage
+See [`modeling/README.md`](modeling/README.md) for the input contract, outcome
+mapping assumptions, and training command.
 
-```bash
-# Convert local CSV to Parquet (pipe-delimited, no headers)
-cd ingest && cargo run -- --input ../data.csv --output ../data.parquet
+## Project structure
 
-# Fetch from Fannie Mae API and convert
-cargo run -- --year 2024 --quarter Q1 --output data.parquet
-
-# Upload to R2 after conversion
-cargo run -- --year 2024 --quarter Q1 --output data.parquet \
-  --r2-bucket fannie-mae-poc \
-  --r2-key 2024/Q1/data.parquet
+```text
+ingest/             Fannie acquisition and CSV-to-Parquet conversion
+ginnie-ingest/      Ginnie disclosure ingestion
+flight-server/      DuckLake-backed Flight SQL service and auth proxy
+dashboard/          SvelteKit query and analytics interface
+modeling/           Rust/Ferrolearn training CLI
+scripts/            Safe operational and dashboard-refresh utilities
+docs/               Flight SQL and dataset implementation notes
 ```
 
-## Fannie Mae API Details
+## Credentials
 
-| Item | Value |
-|------|-------|
-| API Base URL | `https://api.fanniemae.com` |
-| Token Endpoint | `https://auth.pingone.com/4c2b23f9-52b1-4f8f-aa1f-1d477590770c/as/token` |
-| Auth Flow | OAuth2 client credentials (Client ID + Client Secret) |
-| Token Scope | `clientcredential` |
-| API Docs | `devptlpub.fv7dp.etss.prod.fanniemae.com` (login required) |
-| App Name | `datafusion01` |
-| API Product | `SingleFamilyLphExchangeAPI` |
+Copy `.env.example` to the ignored `.env` file. Supply these values locally:
 
-### Endpoints
+- `FANNIE_CLIENT_ID` and `FANNIE_CLIENT_SECRET`
+- optional R2 credentials when using R2 ingestion
+- `APP_PASSWORD` with at least 12 characters
+- `FLIGHT_API_KEY` with at least 24 characters
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/v1/sf-loan-performance-data/years/{year}/quarters/{quarter}` | Data for year/quarter |
-| GET | `/v1/sf-loan-performance-data/primary-dataset` | Full dataset |
-| GET | `/v1/sf-loan-performance-data/harp-dataset` | HARP dataset |
+Never commit populated environment files, API keys, passwords, tunnel
+credentials, private keys, catalog data, or remote-access configuration.
 
-Response contains signed S3 URLs (`s3Uri`) for actual CSV download.
+## License
 
-### Known Auth Issue
-
-The PingOne token endpoint returns a valid access token, but `api.fanniemae.com` returns 401 regardless of how the token is sent. The app IS subscribed to `SingleFamilyLphExchangeAPI`. Possible causes:
-1. Token needs additional scopes or a specific audience claim
-2. API expects a different header format
-3. The developer portal app needs an additional approval step
-4. The API gateway uses a different auth scheme not reflected in the OpenAPI spec
-
-## R2 Bucket
-
-- Bucket: `fannie-mae-poc`
-- Storage class: Standard
-- No egress fees
-- Wrangler commands:
-  ```bash
-  pnpm wrangler r2 object list fannie-mae-poc --remote   # list objects
-  pnpm wrangler r2 object put BUCKET/KEY --file FILE --remote  # upload
-  pnpm wrangler r2 object get BUCKET/KEY --remote        # download
-  ```
-
-## Notes for Another Agent
-
-- The OpenAPI spec is at `/home/mr/Downloads/Single-Family Loan Performance History API.json`
-- The Python reference client is at `Developer-Portal-Fannie-Mae/fnmapublic-python-clients` on GitHub — it shows the exact auth flow
-- Fannie Mae CSVs are **pipe-delimited** (`|`) and have **no header row** — schema is in their file layout PDF
-- The sample file URL: `https://capitalmarkets.fanniemae.com/resources/file/credit-risk/xls/sf-loan-performance-data-sample.csv`
-- Data is grouped by acquisition year/quarter, updated quarterly
-- The PingOne environment ID in the token URL is specific to Fannie Mae's developer portal
-- Playwright browser was used to inspect the developer portal — there's a `playwright-cli` skill available
+Refer to [Fannie Mae's loan-performance data page](https://capitalmarkets.fanniemae.com/credit-risk-transfer/single-family-credit-risk-transfer/fannie-mae-single-family-loan-performance-data)
+for data licensing questions.

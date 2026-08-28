@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "playwright test",
+    "refresh-dashboard-data": "python3 scripts/refresh-dashboard-data.py"
   },
   "keywords": [],
   "author": "",
@@ -18,6 +19,7 @@
   },
   "type": "module",
   "devDependencies": {
+    "@playwright/test": "^1.62.0",
     "wrangler": "^4.112.0"
   }
 }

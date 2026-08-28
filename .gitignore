@@ -33,4 +33,23 @@ Thumbs.db
 *.csv
 !test-data/*.csv
 *.parquet
-!test-data/sample.parquet
+
+# Runtime artifacts
+flight-server/data/.lock
+flight-server/dashboard/
+.tmp/
+/query/
+dashboard/build
+wasm-query/pkg/
+test-results/
+playwright-report/
+secrets/ginnie-cookies.txt
+ginnie-ingest/target/
+ginnie_*.zip
+LoanPerf_*.txt
+LoanPerf_*.csv
+test-data/ginnie_*.parquet
+test-data/fannie_*.parquet
+.reload-progress.txt
+__pycache__/
+*.pyc

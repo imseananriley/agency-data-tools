@@ -1,0 +1,40 @@
+# Rust build artifacts
+**/target/
+!flight-server/target/release/flight-sql-server
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+**/*.pem
+**/*.key
+**/id_rsa*
+**/id_ed25519*
+
+# Data directory (bind-mounted, huge)
+flight-server/data/
+
+# Dev files
+.git
+**/README.md
+*.log
+.pid
+.pids
+.server-pids
+
+# Old public/
+flight-server/public/
+
+# Node modules
+**/node_modules/
+
+# Test parquets (huge)
+test-data/
+zip-backup/
+*.zip
+*.csv
+*.parquet
+*.db
+*.db-journal
+*.db-wal
