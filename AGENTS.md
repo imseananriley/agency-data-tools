@@ -13,22 +13,13 @@ Fannie Mae loan performance data ingestion and analytics pipeline:
 - **Fetch**: OAuth2 → Fannie Mae API → signed S3 URL → ZIP download
 - **Convert**: CSV (pipe-delimited, no headers, 108 CRT data fields) → Parquet
 - **Store**: Cloudflare R2 (bucket: `fannie-mae-poc`)
-- **Query**: Browser-based DataFusion WASM app (wren-core-wasm)
-- **Deploy**: GitHub Pages via Actions (`.github/workflows/deploy.yml`)
-- **Live site**: https://riziles.github.io/agency-data-tools/
+- **Query (planned)**: DataFusion Flight SQL server with a browser client
+- **Plans**: `docs/phase-1-flight-server.md` and `docs/phase-2-browser-client.md`
 
 ## Query Layer
 
-- **`query/`** — Browser-based DataFusion WASM query app
-  - `query/index.html` — Self-contained app (dark theme, SQL editor, results table, progress bar)
-  - `query/server.cjs` — Node.js dev server with CORS + COOP/COEP headers (run locally: `node query/server.cjs`)
-  - **Inline mode**: Downloads 38.8 MB Parquet from R2 on load (~7s), then queries are instant (<1s)
-  - Imports `@wrenai/wren-core-wasm` from CDN (DataFusion WASM via wren-core)
-  - 28 useful columns exposed in MDL (loan_id, credit scores, UPB, interest rates, LTV, DTI, property state, etc.)
-  - **URL mode is broken** — `ListingTable` parallel scans trigger `condvar wait not supported` crash in WASM
-  - **Fix branch**: `/home/seanan/Documents/repos/wrenai-wasm-fix-fork-maybe` on `fix/wren-core-wasm-condvar-url-mode`
-    - Adds `datafusion.execution.parquet.maximum_parallel_row_groups = 1` to `WrenEngine::new()`
-    - See `core/wren-core-wasm/FIX_CONDVAR_URL_MODE.md` in that repo for details
+The browser proof of concept has been removed. Follow the Flight SQL plans in
+`docs/` for future query-server and client work.
 
 ## ⚠️ Critical: Do NOT Re-download Data
 
@@ -77,10 +68,6 @@ cd ingest && cargo build
 
 # Upload to R2
 pnpm wrangler r2 object put fannie-mae-poc/2024/Q1/loans.parquet --file test-data/2024Q1.parquet
-
-# Run query app locally
-node query/server.cjs
-# Open http://localhost:8765
 ```
 
 ## Environment
@@ -95,11 +82,9 @@ node query/server.cjs
 |------|---------|
 | `ingest/src/main.rs` | Full pipeline: schema, API auth, ZIP extract, CSV→Parquet, R2 upload |
 | `ingest/Cargo.toml` | Rust deps: datafusion, reqwest, object_store, zip, clap |
-| `query/index.html` | Browser query app (DataFusion WASM, dark theme) |
-| `query/server.cjs` | Dev server (Node.js, CORS + COOP/COEP) |
 | `test-data/sample.csv` | 5-row test file (safe for rapid iteration) |
-| `ARCHITECTURE.md` | Architecture analysis (R2 costs, compute options, query layer comparison) |
-| `.github/workflows/deploy.yml` | GH Pages deploy action |
+| `docs/phase-1-flight-server.md` | DataFusion Flight SQL server plan |
+| `docs/phase-2-browser-client.md` | Browser Flight SQL client plan |
 
 ## Fannie Mae API
 
@@ -124,7 +109,6 @@ node query/server.cjs
 - Download ~10s, CSV extraction ~15s, Parquet conversion ~90s (debug build)
 - Full dataset is hundreds of GB — each quarter is ~1-1.5 GB uncompressed CSV
 - The 1.28 GB CSV stays on disk (not loaded entirely into memory) — DataFusion streams it
-- Query app: ~7s initial R2 download + parquet parse, then <1s per query
 
 ## Schema (113 Columns)
 

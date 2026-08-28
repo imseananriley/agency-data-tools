@@ -4,8 +4,8 @@
 
 A browser app that:
 - Connects to the local Flight SQL server at `localhost:50051`
-- Replaces the WASM query engine with gRPC-web Flight SQL calls
-- Keeps the same dark theme, SQL editor, and result table from the current app
+- Uses gRPC-web Flight SQL calls for query execution
+- Provides a dark theme, SQL editor, and result table
 - Results arrive as Arrow record batches (no JSON overhead)
 
 ## Dependencies
@@ -31,20 +31,8 @@ Two options for the Flight SQL client:
 
 For Phase 2, start with `@sparrowjs/flight` as it's designed for browser use.
 
-## Key changes from current app
+## Flight SQL client sketch
 
-### Before (WASM)
-```js
-import { WrenEngine } from "https://unpkg.com/@wrenai/wren-core-wasm@0.4.1/dist/index.js";
-
-const engine = await WrenEngine.init();
-await engine.registerParquet("loans", buf);  // 7s wait
-await engine.loadMDL(MDL, { source: "" });
-
-const rows = await engine.query("SELECT * FROM \"Loans\" LIMIT 10");
-```
-
-### After (Flight SQL)
 ```js
 import { connect } from "@sparrowjs/flight";
 
@@ -54,7 +42,8 @@ const rows = await client.query('SELECT * FROM "Loans" LIMIT 10');
 // rows is an Arrow Table — no JSON.parse(), just column access
 ```
 
-**Instant page load** — no WASM download, no Parquet download.
+The browser does not download the source Parquet files; queries execute on the
+Flight SQL server.
 
 ## Result rendering with Arrow
 
@@ -118,13 +107,14 @@ For Phase 2, use `tonic` + `tonic-web` on the server side to accept gRPC-web req
 ## File structure
 
 ```
-query/
-├── index.html        # Rewrite: Flight SQL client instead of WASM
+dashboard/
+├── index.html        # Flight SQL browser client
 ├── package.json      # If using npm for sparrowjs
-└── server.cjs        # Dev server (serves static files only now)
+└── server.cjs        # Static development server
 ```
 
-The HTML file loads `@sparrowjs/flight` via CDN or bundled JS. The dev server only serves static files — no more 117MB WASM binary.
+The HTML file loads `@sparrowjs/flight` via CDN or bundled JS. The development
+server only serves static files.
 
 ## Test workflow
 
@@ -133,8 +123,8 @@ The HTML file loads `@sparrowjs/flight` via CDN or bundled JS. The dev server on
 cd flight-server && cargo run
 
 # Terminal 2: Start static file server
-cd query && node server.cjs
+cd dashboard && node server.cjs
 
 # Browser: Open http://localhost:8765
-# Type a query, hit Run — results appear instantly (no 7s wait)
+# Type a query and select Run
 ```

@@ -24,9 +24,9 @@ Fannie Mae loan performance data ingestion and analytics pipeline.
 
 ### To Do
 - Upload Parquet files to R2
-- Build query layer (DuckDB WASM or DataFusion WASM)
 - Fetch additional quarters/years
-- Add SQLite/DataFusion query endpoint
+- Build the SQLite/DataFusion Flight SQL endpoint described in `docs/phase-1-flight-server.md`
+- Build the browser Flight SQL client described in `docs/phase-2-browser-client.md`
 
 ## Project Structure
 
@@ -43,7 +43,7 @@ Fannie Mae loan performance data ingestion and analytics pipeline.
 ├── .pi/skills/                    # Cloudflare agent skills
 ├── secrets/                       # (gitignored) Fannie Mae credentials
 ├── .env                           # (gitignored) Environment variables
-├── ARCHITECTURE.md                # Full architecture analysis
+├── docs/                          # Flight SQL server and browser client plans
 ├── .mcp.json                      # Cloudflare MCP servers
 └── README.md                      # This file
 ```

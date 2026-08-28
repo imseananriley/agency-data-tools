@@ -12,7 +12,6 @@ target/
 fannie-portal.png
 node_modules/
 .wrangler/
-.wasm/
 
 # IDE
 .idea/
